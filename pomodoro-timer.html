@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄时钟</title>
+<style>
+  :root {
+    --bg: #1a1b2e;
+    --card: #232440;
+    --work: #ff6b6b;
+    --break: #4ecdc4;
+    --long-break: #45b7d1;
+    --text: #e8e8f0;
+    --sub: #9898b0;
+    --ring: #2a2b4a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .container {
+    text-align: center;
+    padding: 2rem;
+    max-width: 440px;
+    width: 100%;
+  }
+
+  .title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.02em;
+  }
+
+  .subtitle {
+    color: var(--sub);
+    font-size: 0.85rem;
+    margin-bottom: 2rem;
+  }
+
+  /* ── 模式切换 ── */
+  .mode-tabs {
+    display: flex;
+    background: var(--ring);
+    border-radius: 14px;
+    padding: 4px;
+    margin-bottom: 2rem;
+    gap: 2px;
+  }
+
+  .mode-tab {
+    flex: 1;
+    padding: 10px 8px;
+    border: none;
+    background: transparent;
+    color: var(--sub);
+    border-radius: 11px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    transition: all 0.25s;
+    white-space: nowrap;
+  }
+
+  .mode-tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  .mode-tab.work.active { color: var(--work); }
+  .mode-tab.short.active  { color: var(--break); }
+  .mode-tab.long.active  { color: var(--long-break); }
+
+  /* ── 环形进度 ── */
+  .ring-wrapper {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin: 0 auto 1.5rem;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring);
+    stroke-width: 8;
+  }
+
+  .ring-fg {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s, stroke 0.4s;
+    transform: rotate(-90deg);
+    transform-origin: center;
+  }
+
+  .ring-fg.work-color { stroke: var(--work); }
+  .ring-fg.break-color { stroke: var(--break); }
+  .ring-fg.long-break-color { stroke: var(--long-break); }
+
+  .timer-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .time-display {
+    font-size: 4rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    line-height: 1;
+  }
+
+  .time-label {
+    font-size: 0.8rem;
+    color: var(--sub);
+    margin-top: 4px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── 按钮 ── */
+  .btn-row {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+
+  .btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 2px solid var(--ring);
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 1.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .btn:hover {
+    border-color: #555;
+    transform: scale(1.05);
+  }
+
+  .btn:active { transform: scale(0.95); }
+
+  .btn.start {
+    width: 64px;
+    height: 64px;
+    font-size: 1.5rem;
+    border: none;
+    background: var(--work);
+    color: #fff;
+    box-shadow: 0 4px 18px rgba(255,107,107,0.35);
+  }
+
+  .btn.start.running {
+    background: var(--break);
+    box-shadow: 0 4px 18px rgba(78,205,196,0.35);
+  }
+
+  .btn.reset {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  /* ── 统计 ── */
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    font-size: 0.85rem;
+    color: var(--sub);
+  }
+
+  .stats span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stats .num {
+    font-weight: 700;
+    color: var(--text);
+    font-size: 1.1rem;
+  }
+
+  /* ── 设置 ── */
+  .settings-toggle {
+    background: none;
+    border: none;
+    color: var(--sub);
+    cursor: pointer;
+    font-size: 1.2rem;
+    padding: 8px;
+    margin-top: 1rem;
+    transition: color 0.2s;
+  }
+
+  .settings-toggle:hover { color: var(--text); }
+
+  .settings {
+    display: none;
+    background: var(--card);
+    border-radius: 14px;
+    padding: 1.2rem;
+    margin-top: 1rem;
+    text-align: left;
+  }
+
+  .settings.show { display: block; }
+
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .setting-row:last-child { margin-bottom: 0; }
+
+  .setting-label {
+    font-size: 0.82rem;
+    color: var(--sub);
+  }
+
+  .setting-input {
+    width: 64px;
+    padding: 6px 8px;
+    border: 1px solid var(--ring);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .setting-input:focus {
+    outline: none;
+    border-color: var(--work);
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card);
+    color: var(--text);
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s, transform 0.35s;
+  }
+
+  .toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  /* ── 响应式 ── */
+  @media (max-width: 400px) {
+    .ring-wrapper { width: 230px; height: 230px; }
+    .time-display { font-size: 3.2rem; }
+    .btn { width: 44px; height: 44px; font-size: 1.1rem; }
+    .btn.start { width: 56px; height: 56px; font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="title">🍅 番茄时钟</div>
+  <div class="subtitle">专注 25 分钟 · 休息 5 分钟</div>
+
+  <!-- 模式切换 -->
+  <div class="mode-tabs">
+    <button class="mode-tab work active" data-mode="work">🍅 专注</button>
+    <button class="mode-tab short" data-mode="short">☕ 短休</button>
+    <button class="mode-tab long" data-mode="long">🌴 长休</button>
+  </div>
+
+  <!-- 环形进度 -->
+  <div class="ring-wrapper">
+    <svg width="280" height="280" viewBox="0 0 280 280">
+      <circle class="ring-bg" cx="140" cy="140" r="124"/>
+      <circle class="ring-fg work-color" cx="140" cy="140" r="124"
+              stroke-dasharray="779.1" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-text">
+      <div class="time-display" id="timer">25:00</div>
+      <div class="time-label" id="label">专注中</div>
+    </div>
+  </div>
+
+  <!-- 按钮 -->
+  <div class="btn-row">
+    <button class="btn reset" id="btnReset" title="重置">↺</button>
+    <button class="btn start" id="btnStart" title="开始">▶</button>
+    <button class="btn reset" id="btnSkip" title="跳过">⏭</button>
+  </div>
+
+  <!-- 统计 -->
+  <div class="stats">
+    <span>🍅 <span class="num" id="pomoCount">0</span> 个番茄</span>
+    <span>📅 <span class="num" id="sessionCount">0</span> 次完成</span>
+  </div>
+
+  <!-- 设置 -->
+  <button class="settings-toggle" id="btnSettings">⚙️</button>
+  <div class="settings" id="settingsPanel">
+    <div class="setting-row">
+      <span class="setting-label">🍅 专注时长（分钟）</span>
+      <input class="setting-input" type="number" id="setWork" value="25" min="1" max="120">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">☕ 短休时长（分钟）</span>
+      <input class="setting-input" type="number" id="setShort" value="5" min="1" max="30">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">🌴 长休时长（分钟）</span>
+      <input class="setting-input" type="number" id="setLong" value="15" min="1" max="60">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">🍅 长休前番茄数</span>
+      <input class="setting-input" type="number" id="setInterval" value="4" min="1" max="10">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">🔊 提示音</span>
+      <input class="setting-input" type="checkbox" id="setSound" checked style="width:auto;">
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  (function() {
+    // ── DOM 引用 ──
+    const $timer   = document.getElementById('timer');
+    const $label   = document.getElementById('label');
+    const $btnStart = document.getElementById('btnStart');
+    const $btnReset = document.getElementById('btnReset');
+    const $btnSkip  = document.getElementById('btnSkip');
+    const $btnSettings = document.getElementById('btnSettings');
+    const $settings   = document.getElementById('settingsPanel');
+    const $pomoCount  = document.getElementById('pomoCount');
+    const $sessionCount = document.getElementById('sessionCount');
+    const $toast     = document.getElementById('toast');
+    const $ringFg    = document.querySelector('.ring-fg');
+    const $modeTabs  = document.querySelectorAll('.mode-tab');
+
+    // 设置输入
+    const $setWork     = document.getElementById('setWork');
+    const $setShort    = document.getElementById('setShort');
+    const $setLong     = document.getElementById('setLong');
+    const $setInterval = document.getElementById('setInterval');
+    const $setSound    = document.getElementById('setSound');
+
+    // ── 状态 ──
+    const CIRCUMFERENCE = 2 * Math.PI * 124; // ≈ 779.1
+    $ringFg.style.strokeDasharray = CIRCUMFERENCE;
+
+    let config = {
+      workMinutes: 25,
+      shortBreakMinutes: 5,
+      longBreakMinutes: 15,
+      longBreakInterval: 4,
+      sound: true,
+    };
+
+    let mode = 'work';          // 'work' | 'short' | 'long'
+    let secondsLeft = config.workMinutes * 60;
+    let totalSeconds = secondsLeft;
+    let intervalId = null;
+    let pomodoros = 0;
+    let sessions  = 0;
+
+    // 从 localStorage 恢复
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('pomodoro-state'));
+        if (saved) {
+          if (saved.config) Object.assign(config, saved.config);
+          pomodoros = saved.pomodoros ?? 0;
+          sessions  = saved.sessions  ?? 0;
+        }
+      } catch (_) { /* ignore */ }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('pomodoro-state', JSON.stringify({
+          config,
+          pomodoros,
+          sessions,
+        }));
+      } catch (_) { /* ignore */ }
+    }
+
+    // ── 音频 ──
+    let audioCtx = null;
+    function playBeep(freq = 880, duration = 180) {
+      if (!config.sound) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration / 1000);
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + duration / 1000);
+      } catch (_) { /* ignore */ }
+    }
+
+    function playFinishSound() {
+      // 三连音表示完成
+      setTimeout(() => playBeep(880, 150), 0);
+      setTimeout(() => playBeep(1100, 150), 150);
+      setTimeout(() => playBeep(1320, 300), 300);
+    }
+
+    // ── Toast ──
+    let toastTimer = null;
+    function showToast(msg) {
+      $toast.textContent = msg;
+      $toast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $toast.classList.remove('visible'), 2200);
+    }
+
+    // ── 渲染 ──
+    function updateDisplay() {
+      const m = Math.floor(secondsLeft / 60);
+      const s = secondsLeft % 60;
+      $timer.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+
+      // 环形进度
+      const progress = 1 - (secondsLeft / totalSeconds);
+      $ringFg.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+
+      // 颜色
+      $ringFg.classList.remove('work-color', 'break-color', 'long-break-color');
+      if (mode === 'work') $ringFg.classList.add('work-color');
+      else if (mode === 'short') $ringFg.classList.add('break-color');
+      else $ringFg.classList.add('long-break-color');
+
+      // 按钮样式
+      if (intervalId) {
+        $btnStart.classList.add('running');
+        $btnStart.textContent = '⏸';
+      } else {
+        $btnStart.classList.remove('running');
+        $btnStart.textContent = '▶';
+      }
+
+      // 标签
+      const labels = { work: '专注中', short: '短休息', long: '长休息' };
+      $label.textContent = labels[mode];
+
+      // 统计
+      $pomoCount.textContent = pomodoros;
+      $sessionCount.textContent = sessions;
+
+      // 同步设置面板
+      syncSettingsToInputs();
+    }
+
+    function updateRingTotal() {
+      totalSeconds = secondsLeft;
+      $ringFg.style.strokeDashoffset = '0';
+    }
+
+    // ── 计时逻辑 ──
+    function tick() {
+      if (secondsLeft <= 0) {
+        stop();
+        onTimerEnd();
+        return;
+      }
+      secondsLeft--;
+      updateDisplay();
+    }
+
+    function start() {
+      if (secondsLeft <= 0) {
+        resetCurrent();
+      }
+      intervalId = setInterval(tick, 1000);
+      updateDisplay();
+    }
+
+    function stop() {
+      clearInterval(intervalId);
+      intervalId = null;
+      updateDisplay();
+    }
+
+    function toggle() {
+      if (intervalId) stop();
+      else start();
+    }
+
+    function resetCurrent() {
+      stop();
+      secondsLeft = getModeSeconds();
+      totalSeconds = secondsLeft;
+      updateRingTotal();
+      updateDisplay();
+    }
+
+    function getModeSeconds() {
+      if (mode === 'work')  return config.workMinutes * 60;
+      if (mode === 'short') return config.shortBreakMinutes * 60;
+      return config.longBreakMinutes * 60;
+    }
+
+    function switchMode(newMode) {
+      mode = newMode;
+      resetCurrent();
+
+      // 更新 tab
+      $modeTabs.forEach(t => {
+        t.classList.remove('active');
+        if (t.dataset.mode === mode) t.classList.add('active');
+      });
+
+      updateDisplay();
+    }
+
+    // ── 计时结束 ──
+    function onTimerEnd() {
+      playFinishSound();
+
+      if (mode === 'work') {
+        pomodoros++;
+        sessions++;
+        showToast(`🍅 完成一个番茄！已累计 ${pomodoros} 个番茄`);
+
+        // 判断是长休还是短休
+        if (pomodoros % config.longBreakInterval === 0) {
+          switchMode('long');
+          showToast('🌴 该长休啦！休息一下吧');
+        } else {
+          switchMode('short');
+        }
+      } else {
+        sessions++;
+        showToast(mode === 'short' ? '☕ 休息结束，继续加油！' : '🌴 长休结束，准备开工！');
+        switchMode('work');
+      }
+
+      saveState();
+
+      // 自动开始下一轮
+      start();
+    }
+
+    // ── 事件绑定 ──
+    $btnStart.addEventListener('click', toggle);
+
+    $btnReset.addEventListener('click', () => {
+      resetCurrent();
+      showToast('已重置');
+    });
+
+    $btnSkip.addEventListener('click', () => {
+      stop();
+      onTimerEnd();
+    });
+
+    $modeTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        stop();
+        switchMode(tab.dataset.mode);
+      });
+    });
+
+    // 设置面板
+    $btnSettings.addEventListener('click', () => {
+      $settings.classList.toggle('show');
+    });
+
+    // 设置变更
+    function onSettingChange() {
+      config.workMinutes      = Math.max(1, Math.min(120, parseInt($setWork.value) || 25));
+      config.shortBreakMinutes = Math.max(1, Math.min(30,  parseInt($setShort.value) || 5));
+      config.longBreakMinutes  = Math.max(1, Math.min(60,  parseInt($setLong.value) || 15));
+      config.longBreakInterval = Math.max(1, Math.min(10,  parseInt($setInterval.value) || 4));
+      config.sound             = $setSound.checked;
+
+      $setWork.value     = config.workMinutes;
+      $setShort.value    = config.shortBreakMinutes;
+      $setLong.value     = config.longBreakMinutes;
+      $setInterval.value = config.longBreakInterval;
+
+      if (mode === 'work') {
+        secondsLeft = config.workMinutes * 60;
+      } else if (mode === 'short') {
+        secondsLeft = config.shortBreakMinutes * 60;
+      } else {
+        secondsLeft = config.longBreakMinutes * 60;
+      }
+      totalSeconds = secondsLeft;
+      updateRingTotal();
+      updateDisplay();
+      saveState();
+    };
+
+    [$setWork, $setShort, $setLong, $setInterval, $setSound].forEach(el => {
+      el.addEventListener('change', onSettingChange);
+      el.addEventListener('input', onSettingChange);
+    });
+
+    function syncSettingsToInputs() {
+      $setWork.value     = config.workMinutes;
+      $setShort.value    = config.shortBreakMinutes;
+      $setLong.value     = config.longBreakMinutes;
+      $setInterval.value = config.longBreakInterval;
+      $setSound.checked  = config.sound;
+    }
+
+    // ── 键盘快捷键 ──
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return; // 不在输入框里触发
+      switch (e.code) {
+        case 'Space':
+          e.preventDefault();
+          toggle();
+          break;
+        case 'KeyR':
+          e.preventDefault();
+          resetCurrent();
+          showToast('已重置');
+          break;
+        case 'KeyS':
+          e.preventDefault();
+          stop();
+          $btnSkip.click();
+          break;
+        case 'Digit1':
+          e.preventDefault();
+          stop();
+          switchMode('work');
+          break;
+        case 'Digit2':
+          e.preventDefault();
+          stop();
+          switchMode('short');
+          break;
+        case 'Digit3':
+          e.preventDefault();
+          stop();
+          switchMode('long');
+          break;
+      }
+    });
+
+    // ── 初始化 ──
+    loadState();
+    syncSettingsToInputs();
+    secondsLeft = config.workMinutes * 60;
+    totalSeconds = secondsLeft;
+    updateRingTotal();
+    updateDisplay();
+
+    // 页面标题实时更新
+    setInterval(() => {
+      const m = Math.floor(secondsLeft / 60);
+      const s = secondsLeft % 60;
+      const t = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      const emoji = mode === 'work' ? '🍅' : mode === 'short' ? '☕' : '🌴';
+      const status = intervalId ? t : '⏸';
+      document.title = `${emoji} ${status} - 番茄时钟`;
+    }, 1000);
+
+    console.log('🍅 番茄时钟已就绪');
+    console.log('  空格 = 开始/暂停');
+    console.log('  R = 重置');
+    console.log('  S = 跳过');
+    console.log('  1/2/3 = 切换模式');
+  })();
+</script>
+</body>
+</html>
